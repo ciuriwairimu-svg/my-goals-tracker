@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Life Goals"/>
+<meta name="theme-color" content="#0a0f1e"/>
+<title>Life Strategy</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+  html,body{height:100%;background:#0a0f1e;overflow:hidden}
+  body{font-family:'Georgia','Times New Roman',serif;color:#e2e8f0}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--cat-color,#818cf8);cursor:pointer;margin-top:-9px;box-shadow:0 0 0 3px rgba(0,0,0,0.4)}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#1e293b}
+  select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px!important}
+  ::-webkit-scrollbar{display:none}
+  .slide-up{animation:slideUp 0.3s cubic-bezier(0.32,0.72,0,1)}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .fade-in{animation:fadeIn 0.2s ease}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  button:active{opacity:0.75;transform:scale(0.97)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const SEED = [
+  {id:"G01",category:"Career & Professional", timeframe:"Short-Term",description:"Master a new technical skill or certification",        target:"3 Months", actions:"Identify course, dedicate 3 hours/week, complete final assessment",             criteria:"Certificate obtained",                      progress:50, status:"In Progress"},
+  {id:"G02",category:"Career & Professional", timeframe:"Long-Term", description:"Secure a promotion or transition to a leadership role",target:"2 Years",  actions:"Exceed quarterly KPIs, take on cross-functional projects, find a mentor",      criteria:"New job title & contract",                  progress:0,  status:"Not Started"},
+  {id:"G03",category:"Health & Wellness",     timeframe:"Short-Term",description:"Establish a consistent weekly workout routine",        target:"1 Month",  actions:"Schedule 3 sessions per week, track consistency in an app",                  criteria:"3 workouts/week for 4 weeks",               progress:100,status:"Complete"},
+  {id:"G04",category:"Health & Wellness",     timeframe:"Long-Term", description:"Achieve optimal physical health and long-term vitality",target:"Ongoing", actions:"Schedule annual check-ups, maintain balanced nutrition daily",               criteria:"Energy levels & blood metrics",              progress:50, status:"In Progress"},
+  {id:"G05",category:"Personal Development",  timeframe:"Short-Term",description:"Read 12 books across diverse topics this year",        target:"6 Months", actions:"Set a daily reading goal of 15 pages, create a reading list",                criteria:"6 books completed by mid-year",              progress:50, status:"In Progress"},
+  {id:"G06",category:"Personal Development",  timeframe:"Long-Term", description:"Become fluent in a new conversational language",       target:"3 Years",  actions:"Daily practice on language apps, weekly conversation with native speakers",  criteria:"Hold a 30-minute conversation",              progress:0,  status:"Not Started"},
+  {id:"G07",category:"Financial Literacy",    timeframe:"Short-Term",description:"Build a robust 6-month emergency fund",                target:"6 Months", actions:"Automate a set percentage of monthly income to high-yield savings",          criteria:"Target balance reached",                    progress:50, status:"In Progress"},
+  {id:"G08",category:"Financial Literacy",    timeframe:"Long-Term", description:"Acquire long-term wealth-generating assets",           target:"5 Years",  actions:"Research investment vehicles, diversify portfolio (stocks, real estate)",    criteria:"Portfolio value target achieved",            progress:0,  status:"Not Started"},
+  {id:"G09",category:"Relationships & Social",timeframe:"Short-Term",description:"Schedule dedicated quality time with family and friends",target:"1 Month", actions:"Plan bi-weekly dinners/outings, minimize screen time during visits",         criteria:"Two meaningful gatherings/month",            progress:100,status:"Complete"},
+  {id:"G10",category:"Relationships & Social",timeframe:"Long-Term", description:"Cultivate a deeply supportive community and network",  target:"3 Years",  actions:"Join professional or hobby-based local groups, host regular gatherings",    criteria:"Reliable circle of mutual support",         progress:0,  status:"Not Started"},
+  {id:"G11",category:"Environment & Lifestyle",timeframe:"Short-Term",description:"Declutter living space and optimize home organization",target:"3 Months",actions:"Tackle one room/closet per weekend, implement minimalist storage",          criteria:"Clean, functional areas with 0 clutter",    progress:0,  status:"Not Started"},
+  {id:"G12",category:"Environment & Lifestyle",timeframe:"Long-Term", description:"Design and realize an ideal long-term living environment",target:"5 Years",actions:"Define design aesthetic, save for property or major renovations",          criteria:"Move into permanent home",                  progress:0,  status:"Not Started"},
+];
+
+const CATS = [
+  {key:"Career & Professional",  icon:"💼",color:"#60a5fa",short:"Career"},
+  {key:"Health & Wellness",      icon:"🏃",color:"#4ade80",short:"Health"},
+  {key:"Personal Development",   icon:"🌱",color:"#a78bfa",short:"Personal"},
+  {key:"Financial Literacy",     icon:"💰",color:"#fbbf24",short:"Finance"},
+  {key:"Relationships & Social", icon:"❤️",color:"#f472b6",short:"Social"},
+  {key:"Environment & Lifestyle",icon:"✨",color:"#fb923c",short:"Lifestyle"},
+];
+const STATUSES=["Not Started","In Progress","Complete","Blocked","On Hold"];
+const SC={"Not Started":"#475569","In Progress":"#fbbf24","Complete":"#4ade80","Blocked":"#f87171","On Hold":"#94a3b8"};
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let goals=[], log=[], tab="home", activeCat=CATS[0].key, modal=null, detailGoal=null;
+let uid=200;
+
+function loadState(){
+  try{goals=JSON.parse(localStorage.getItem("lg_goals")||"null")||JSON.parse(JSON.stringify(SEED));}catch(e){goals=JSON.parse(JSON.stringify(SEED));}
+  try{log=JSON.parse(localStorage.getItem("lg_log")||"[]");}catch(e){log=[];}
+}
+function saveState(){
+  try{localStorage.setItem("lg_goals",JSON.stringify(goals));localStorage.setItem("lg_log",JSON.stringify(log));}catch(e){}
+}
+function nid(){return "G"+String(++uid).padStart(3,"0");}
+function todayStr(){return new Date().toLocaleDateString("en-KE",{day:"2-digit",month:"short",year:"numeric"});}
+function pct(n){return Math.round(n)+"%";}
+
+function catStats(){
+  return CATS.map(c=>{
+    const sh=goals.filter(g=>g.category===c.key&&g.timeframe==="Short-Term");
+    const lo=goals.filter(g=>g.category===c.key&&g.timeframe==="Long-Term");
+    const avg=a=>a.length?Math.round(a.reduce((s,g)=>s+g.progress,0)/a.length):0;
+    return{...c,shortPct:avg(sh),longPct:avg(lo),combined:avg([...sh,...lo]),total:sh.length+lo.length};
+  });
+}
+
+function updateGoal(id,fields){
+  const old=goals.find(g=>g.id===id);
+  goals=goals.map(g=>g.id===id?{...g,...fields}:g);
+  if(fields.progress!==undefined&&old&&old.progress!==fields.progress){
+    log=[{date:todayStr(),goalId:id,desc:old.description.slice(0,38),from:old.progress,to:fields.progress},...log].slice(0,300);
+  }
+  saveState();render();
+}
+function addGoal(g){goals=[...goals,{...g,id:nid()}];saveState();render();}
+function delGoal(id){goals=goals.filter(g=>g.id!==id);saveState();render();}
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function h(tag,attrs,...children){
+  const el=document.createElement(tag);
+  if(attrs)Object.entries(attrs).forEach(([k,v])=>{
+    if(k==="style"&&typeof v==="object")Object.assign(el.style,v);
+    else if(k.startsWith("on"))el.addEventListener(k.slice(2).toLowerCase(),v);
+    else if(k==="className")el.className=v;
+    else if(k==="value"&&(tag==="input"||tag==="select"||tag==="textarea"))el.value=v;
+    else el.setAttribute(k,v);
+  });
+  children.flat(Infinity).forEach(c=>{
+    if(c==null||c===false||c===undefined)return;
+    el.appendChild(typeof c==="string"||typeof c==="number"?document.createTextNode(c):c);
+  });
+  return el;
+}
+
+function render(){
+  const app=document.getElementById("app");
+  app.innerHTML="";
+  app.appendChild(buildApp());
+}
+
+function buildApp(){
+  const stats=catStats();
+  const total=goals.length;
+  const completed=goals.filter(g=>g.status==="Complete").length;
+  const overallP=total?Math.round(goals.reduce((s,g)=>s+g.progress,0)/total):0;
+  const todayCount=log.filter(l=>l.date===todayStr()).length;
+  const cat=CATS.find(c=>c.key===activeCat)||CATS[0];
+
+  const wrap=h("div","",
+    // glow
+    h("div","",h("div",{style:{position:"fixed",inset:0,pointerEvents:"none",zIndex:0,background:"radial-gradient(ellipse at 20% 10%,rgba(99,102,241,0.15) 0%,transparent 55%),radial-gradient(ellipse at 80% 90%,rgba(74,222,128,0.08) 0%,transparent 55%)"}})),
+    // header
+    h("header",{style:{position:"fixed",top:0,left:0,right:0,zIndex:20,background:"rgba(10,15,30,0.97)",backdropFilter:"blur(10px)",WebkitBackdropFilter:"blur(10px)",borderBottom:"1px solid #1e293b",padding:"env(safe-area-inset-top,12px) 16px 12px"}},
+      h("div",{style:{display:"flex",alignItems:"center",gap:12}},
+        h("span",{style:{fontSize:22,color:"#818cf8"}},"◈"),
+        h("div","",
+          h("div",{style:{fontSize:14,fontWeight:700,letterSpacing:"0.15em",background:"linear-gradient(135deg,#e2e8f0 40%,#818cf8)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}},"LIFE STRATEGY"),
+          h("div",{style:{fontSize:10,color:"#475569",marginTop:1}},`${total} goals · ${completed} complete · ${todayCount} updates today`)
+        )
+      )
+    ),
+    // main
+    h("main",{style:{position:"fixed",top:"calc(env(safe-area-inset-top,0px) + 60px)",left:0,right:0,bottom:"calc(env(safe-area-inset-bottom,0px) + 58px)",overflowY:"auto",zIndex:1,WebkitOverflowScrolling:"touch"}},
+      tab==="home"  ? buildHome(stats,overallP,total,completed) :
+      tab==="goals" ? buildGoals(cat) :
+                      buildLog()
+    ),
+    // bottom nav
+    h("nav",{style:{position:"fixed",bottom:0,left:0,right:0,zIndex:20,background:"rgba(10,15,30,0.98)",backdropFilter:"blur(12px)",WebkitBackdropFilter:"blur(12px)",borderTop:"1px solid #1e293b",display:"flex",paddingBottom:"env(safe-area-inset-bottom,0px)"}},
+      ...([["home","🏠","Home"],["goals","☰","Goals"],["log","📅","Log"]].map(([t,ic,lb])=>
+        h("button",{style:{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:2,padding:"10px 0 12px",background:"none",border:"none",color:tab===t?"#818cf8":"#475569",cursor:"pointer",fontFamily:"inherit",transition:"color 0.2s"},onClick:()=>{tab=t;render();}},
+          h("span",{style:{fontSize:20}},ic),
+          h("span",{style:{fontSize:10,letterSpacing:"0.06em"}},lb)
+        )
+      ))
+    ),
+    // modal overlay
+    modal   ? buildModal(cat) : null,
+    detailGoal ? buildDetail() : null
+  );
+  wrap.style.cssText="min-height:100vh;background:#0a0f1e;color:#e2e8f0;font-family:'Georgia','Times New Roman',serif;position:relative;";
+  return wrap;
+}
+
+// ── HOME ─────────────────────────────────────────────────────────────────────
+function buildHome(stats,overallP,total,completed){
+  const avgPerf=Math.round(stats.reduce((s,c)=>s+c.combined,0)/stats.length);
+  return h("div",{style:{padding:"16px 14px 20px"}},
+    h("div",{style:{fontSize:10,color:"#475569",letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:10}},"OVERVIEW"),
+    // hero
+    h("div",{style:{display:"flex",gap:16,alignItems:"center",marginBottom:24,background:"#0f172a",borderRadius:12,padding:"16px"}},
+      h("div",{style:{display:"flex",flexDirection:"column",alignItems:"center",gap:4}},
+        buildRing(overallP,"#818cf8",100),
+        h("span",{style:{fontSize:10,color:"#475569",letterSpacing:"0.08em"}},"OVERALL")
+      ),
+      h("div",{style:{flex:1,display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
+        ...([[total,"#e2e8f0","Total Goals"],[completed,"#4ade80","Completed"],[total-completed,"#fbbf24","Remaining"],[avgPerf+"%","#a78bfa","Avg Perf"]].map(([v,c,l])=>
+          h("div",{style:{display:"flex",flexDirection:"column",gap:2}},
+            h("span",{style:{fontSize:20,fontWeight:700,color:c}},v),
+            h("span",{style:{fontSize:9,color:"#475569",letterSpacing:"0.06em"}},l)
+          )
+        ))
+      )
+    ),
+    h("div",{style:{fontSize:10,color:"#475569",letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:10}},"BY LIFE AREA"),
+    h("div",{style:{display:"flex",flexDirection:"column",gap:8}},
+      ...stats.map(c=>
+        h("button",{style:{display:"flex",alignItems:"center",gap:12,background:"#0f172a",border:"1px solid #1e293b",borderLeft:`3px solid ${c.color}`,borderRadius:10,padding:"12px 14px",cursor:"pointer",textAlign:"left",width:"100%",fontFamily:"inherit"},
+          onClick:()=>{activeCat=c.key;tab="goals";render();}},
+          h("span",{style:{fontSize:20,flexShrink:0}},c.icon),
+          h("div",{style:{flex:1,minWidth:0}},
+            h("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:5}},
+              h("span",{style:{fontSize:12,fontWeight:700,color:c.color,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},c.key),
+              h("span",{style:{fontSize:11,color:"#64748b",flexShrink:0,marginLeft:8}},`${c.total} goals`)
+            ),
+            h("div",{style:{height:5,background:"#1e293b",borderRadius:3,overflow:"hidden",marginBottom:4}},
+              h("div",{style:{height:"100%",width:`${c.combined}%`,background:c.color,borderRadius:3}})
+            ),
+            h("div",{style:{display:"flex",gap:12,fontSize:9,color:"#475569"}},
+              h("span","",`Short: `,h("span",{style:{color:c.color}},pct(c.shortPct))),
+              h("span","",`Long: `,h("span",{style:{color:c.color,opacity:0.7}},pct(c.longPct))),
+              h("span",{style:{marginLeft:"auto",color:"#64748b"}},"→")
+            )
+          )
+        )
+      )
+    )
+  );
+}
+
+function buildRing(value,color,size){
+  const r=size/2-7, circ=2*Math.PI*r;
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("width",size);svg.setAttribute("height",size);svg.setAttribute("viewBox",`0 0 ${size} ${size}`);
+  const bg=document.createElementNS("http://www.w3.org/2000/svg","circle");
+  bg.setAttribute("cx",size/2);bg.setAttribute("cy",size/2);bg.setAttribute("r",r);bg.setAttribute("fill","none");bg.setAttribute("stroke","#1e293b");bg.setAttribute("stroke-width","6");
+  const fg=document.createElementNS("http://www.w3.org/2000/svg","circle");
+  fg.setAttribute("cx",size/2);fg.setAttribute("cy",size/2);fg.setAttribute("r",r);fg.setAttribute("fill","none");fg.setAttribute("stroke",color);fg.setAttribute("stroke-width","6");
+  fg.setAttribute("stroke-dasharray",`${(value/100)*circ} ${circ}`);fg.setAttribute("stroke-linecap","round");fg.setAttribute("transform",`rotate(-90 ${size/2} ${size/2})`);
+  svg.appendChild(bg);svg.appendChild(fg);
+  const wrap=document.createElement("div");
+  wrap.style.cssText=`position:relative;width:${size}px;height:${size}px;flex-shrink:0`;
+  wrap.appendChild(svg);
+  const label=document.createElement("div");
+  label.style.cssText=`position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;color:${color}`;
+  label.textContent=value+"%";
+  wrap.appendChild(label);
+  return wrap;
+}
+
+// ── GOALS ────────────────────────────────────────────────────────────────────
+let goalsTab="Short-Term";
+function buildGoals(cat){
+  const filtered=goals.filter(g=>g.category===cat.key&&g.timeframe===goalsTab);
+  return h("div",{style:{padding:"12px 14px 20px"}},
+    // cat chips
+    h("div",{style:{display:"flex",gap:7,overflowX:"auto",paddingBottom:8,marginBottom:12}},
+      ...CATS.map(c=>
+        h("button",{style:{flexShrink:0,padding:"7px 13px",background:c.key===activeCat?c.color:"#0f172a",border:`1px solid ${c.key===activeCat?c.color:"#1e293b"}`,borderRadius:20,color:c.key===activeCat?"#0a0f1e":"#64748b",fontSize:11,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",fontWeight:600},
+          onClick:()=>{activeCat=c.key;render();}},`${c.icon} ${c.short}`)
+      )
+    ),
+    // timeframe toggle + add
+    h("div",{style:{display:"flex",gap:7,marginBottom:14,alignItems:"center"}},
+      ...["Short-Term","Long-Term"].map(t=>
+        h("button",{style:{padding:"8px 14px",background:t===goalsTab?cat.color:"#0f172a",border:`1px solid ${t===goalsTab?cat.color:"#1e293b"}`,borderRadius:8,color:t===goalsTab?"#0a0f1e":"#64748b",fontSize:12,cursor:"pointer",fontFamily:"inherit",fontWeight:600},
+          onClick:()=>{goalsTab=t;render();}},t==="Short-Term"?"⚡ Short":"🎯 Long")
+      ),
+      h("button",{style:{marginLeft:"auto",padding:"8px 14px",background:"transparent",border:`1px solid ${cat.color}`,borderRadius:8,color:cat.color,fontSize:12,cursor:"pointer",fontFamily:"inherit",fontWeight:700},
+        onClick:()=>{modal={mode:"add",goal:{category:activeCat,timeframe:goalsTab,description:"",target:"",actions:"",criteria:"",progress:0,status:"Not Started"}};render();}},"+ Add")
+    ),
+    filtered.length===0
+      ? h("div",{style:{color:"#334155",fontSize:13,fontStyle:"italic",padding:"24px 0",textAlign:"center",lineHeight:1.7}},`No ${goalsTab} goals for ${cat.short} yet.\nTap + Add to create one.`)
+      : h("div",{style:{display:"flex",flexDirection:"column",gap:10}},
+          ...filtered.map(g=>buildCard(g,cat.color))
+        )
+  );
+}
+
+function buildCard(goal,color){
+  const sc=SC[goal.status]||"#475569";
+  const card=h("div",{style:{background:"#0f172a",border:"1px solid #1e293b",borderLeft:`3px solid ${color}`,borderRadius:10,padding:"14px 14px 12px"}},
+    h("div",{style:{cursor:"pointer"},onClick:()=>{detailGoal={...goal};render();}},
+      h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,marginBottom:8}},
+        h("p",{style:{margin:0,fontSize:13,color:"#cbd5e1",lineHeight:1.5,flex:1,textDecoration:goal.status==="Complete"?"line-through":"none",opacity:goal.status==="Complete"?0.5:1}},goal.description),
+        h("span",{style:{fontSize:10,color:"#64748b",flexShrink:0,paddingTop:2}},"›")
+      ),
+      goal.target?h("div",{style:{fontSize:10,color:"#475569",marginBottom:6}},"🗓 "+goal.target):null
+    ),
+    h("div",{style:{marginBottom:8}},
+      h("div",{style:{display:"flex",justifyContent:"space-between",fontSize:10,color:"#64748b",marginBottom:3}},
+        h("span","","Progress"),h("span",{style:{color}},goal.progress+"%")
+      ),
+      h("div",{style:{height:6,background:"#1e293b",borderRadius:3,overflow:"hidden",marginBottom:6}},
+        h("div",{style:{height:"100%",width:`${goal.progress}%`,background:goal.status==="Complete"?"#4ade80":color,borderRadius:3}})
+      ),
+      buildSlider(goal.progress,color,v=>{
+        const ns=v===100?"Complete":goal.status==="Complete"?"In Progress":goal.status;
+        updateGoal(goal.id,{progress:v,status:ns});
+      })
+    ),
+    h("div",{style:{display:"flex",alignItems:"center",gap:6}},
+      h("span",{style:{width:7,height:7,borderRadius:"50%",background:sc,display:"inline-block",flexShrink:0}}),
+      buildSelect(goal.status,STATUSES,v=>updateGoal(goal.id,{status:v,progress:v==="Complete"?100:goal.progress}))
+    )
+  );
+  card.style.setProperty("--cat-color",color);
+  return card;
+}
+
+function buildSlider(value,color,onChange){
+  const inp=document.createElement("input");
+  inp.type="range";inp.min=0;inp.max=100;inp.value=value;
+  inp.style.cssText=`width:100%;accent-color:${color};cursor:pointer;display:block`;
+  inp.style.setProperty("--cat-color",color);
+  inp.addEventListener("input",e=>onChange(+e.target.value));
+  return inp;
+}
+
+function buildSelect(value,options,onChange){
+  const sel=document.createElement("select");
+  sel.style.cssText="background:#1e293b;border:1px solid #334155;border-radius:5px;color:#94a3b8;font-size:11px;padding:5px 28px 5px 8px;font-family:inherit;cursor:pointer;outline:none;";
+  options.forEach(o=>{const opt=document.createElement("option");opt.value=o;opt.textContent=o;if(o===value)opt.selected=true;sel.appendChild(opt);});
+  sel.addEventListener("change",e=>onChange(e.target.value));
+  return sel;
+}
+
+// ── DETAIL SHEET ─────────────────────────────────────────────────────────────
+function buildDetail(){
+  const goal=detailGoal;
+  const cat=CATS.find(c=>c.key===goal.category)||CATS[0];
+  const overlay=h("div",{className:"fade-in",style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.75)",zIndex:50,display:"flex",alignItems:"flex-end",justifyContent:"center"},
+    onClick:e=>{if(e.target===e.currentTarget){detailGoal=null;render();}}},
+    h("div",{className:"slide-up",style:{background:"#0d1525",borderTop:"1px solid #334155",borderRadius:"18px 18px 0 0",padding:"12px 18px 28px",width:"100%",maxWidth:480,maxHeight:"92vh",overflowY:"auto",paddingBottom:"calc(28px + env(safe-area-inset-bottom,0px))"}},
+      h("div",{style:{width:40,height:4,background:"#334155",borderRadius:2,margin:"0 auto 16px"}}),
+      h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}},
+        h("span",{style:{fontSize:11,color:cat.color,letterSpacing:"0.08em",fontWeight:700}},`${cat.icon} ${cat.key}`),
+        h("button",{style:{background:"none",border:"none",color:"#64748b",fontSize:22,cursor:"pointer",padding:"0 4px"},onClick:()=>{detailGoal=null;render();}},"✕")
+      ),
+      h("p",{style:{margin:"0 0 6px",fontSize:15,color:"#e2e8f0",lineHeight:1.55,fontWeight:600}},goal.description),
+      goal.target?h("div",{style:{fontSize:11,color:"#475569",marginBottom:16}},"🗓 Target: "+goal.target):null,
+      // progress
+      h("div",{style:{marginBottom:6}},
+        h("div",{style:{display:"flex",justifyContent:"space-between",fontSize:11,color:"#64748b",marginBottom:6}},
+          h("span","","Progress"),h("span",{style:{color:cat.color,fontWeight:700,fontSize:16}},goal.progress+"%")
+        ),
+        h("div",{style:{height:8,background:"#1e293b",borderRadius:4,overflow:"hidden",marginBottom:8}},
+          h("div",{style:{height:"100%",width:`${goal.progress}%`,background:goal.status==="Complete"?"#4ade80":cat.color,borderRadius:4,transition:"width 0.2s"}})
+        ),
+        buildSlider(goal.progress,cat.color,v=>{
+          const ns=v===100?"Complete":goal.status==="Complete"?"In Progress":goal.status;
+          detailGoal={...detailGoal,progress:v,status:ns};
+          updateGoal(goal.id,{progress:v,status:ns});
+        })
+      ),
+      // quick pct
+      h("div",{style:{display:"flex",gap:6,marginBottom:18,flexWrap:"wrap"}},
+        ...[0,25,50,75,100].map(v=>
+          h("button",{style:{padding:"7px 14px",background:goal.progress===v?cat.color:"#1e293b",border:`1px solid ${goal.progress===v?cat.color:"#334155"}`,borderRadius:6,color:goal.progress===v?"#0a0f1e":"#64748b",fontSize:12,cursor:"pointer",fontFamily:"inherit",fontWeight:600},
+            onClick:()=>{const ns=v===100?"Complete":goal.status==="Complete"?"In Progress":goal.status;detailGoal={...detailGoal,progress:v,status:ns};updateGoal(goal.id,{progress:v,status:ns});}},v+"%")
+        )
+      ),
+      // status
+      h("div",{style:{fontSize:10,color:"#64748b",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:8}},"Status"),
+      h("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginBottom:18}},
+        ...STATUSES.map(s=>
+          h("button",{style:{padding:"7px 11px",background:"transparent",border:`1px solid ${s===goal.status?SC[s]:SC[s]+"55"}`,borderRadius:6,fontSize:11,cursor:"pointer",fontFamily:"inherit",fontWeight:600,color:s===goal.status?"#0a0f1e":SC[s],background:s===goal.status?SC[s]:"transparent"},
+            onClick:()=>{const np=s==="Complete"?100:goal.progress;detailGoal={...detailGoal,status:s,progress:np};updateGoal(goal.id,{status:s,progress:np});}},s)
+        )
+      ),
+      goal.criteria?h("div","",h("div",{style:{fontSize:10,color:"#64748b",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:5}},"Success Criteria"),h("div",{style:{background:"#1e293b",borderRadius:7,padding:"10px 12px",fontSize:12,color:"#94a3b8",lineHeight:1.5,marginBottom:12}},goal.criteria)):null,
+      goal.actions?h("div","",h("div",{style:{fontSize:10,color:"#64748b",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:5}},"Action Steps"),h("div",{style:{background:"#1e293b",borderRadius:7,padding:"10px 12px",fontSize:12,color:"#94a3b8",lineHeight:1.5,marginBottom:16}},goal.actions)):null,
+      h("div",{style:{display:"flex",gap:10,marginTop:4}},
+        h("button",{style:{flex:1,padding:"13px",background:"#1e293b",border:"none",borderRadius:8,color:"#94a3b8",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit"},onClick:()=>{detailGoal=null;modal={mode:"edit",goal:{...goal}};render();}},"✏️ Edit"),
+        h("button",{style:{flex:1,padding:"13px",background:"#7f1d1d",border:"none",borderRadius:8,color:"#fca5a5",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit"},onClick:()=>{if(confirm("Delete this goal?")){delGoal(goal.id);detailGoal=null;render();}}},  "🗑 Delete")
+      )
+    )
+  );
+  return overlay;
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function buildModal(currentCat){
+  const {mode,goal}=modal;
+  const cat=CATS.find(c=>c.key===goal.category)||currentCat||CATS[0];
+
+  function field(label,key,type="text"){
+    const wrap=document.createElement("div");
+    wrap.style.marginBottom="12px";
+    const lbl=document.createElement("div");
+    lbl.style.cssText="font-size:10px;color:#64748b;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:5px";
+    lbl.textContent=label;
+    wrap.appendChild(lbl);
+    let inp;
+    if(type==="select-cat"){
+      inp=document.createElement("select");
+      CATS.forEach(c=>{const o=document.createElement("option");o.value=c.key;o.textContent=c.icon+" "+c.key;if(c.key===goal.category)o.selected=true;inp.appendChild(o);});
+      inp.addEventListener("change",e=>{modal.goal.category=e.target.value;render();});
+    } else if(type==="select-tf"){
+      inp=document.createElement("select");
+      ["Short-Term","Long-Term"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;if(v===goal.timeframe)o.selected=true;inp.appendChild(o);});
+      inp.addEventListener("change",e=>{modal.goal.timeframe=e.target.value;});
+    } else if(type==="select-status"){
+      inp=document.createElement("select");
+      STATUSES.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;if(v===goal.status)o.selected=true;inp.appendChild(o);});
+      inp.addEventListener("change",e=>{modal.goal.status=e.target.value;});
+    } else if(type==="textarea"){
+      inp=document.createElement("textarea");inp.rows=3;inp.style.resize="vertical";
+      inp.value=goal[key]||"";
+      inp.addEventListener("input",e=>{modal.goal[key]=e.target.value;});
+    } else {
+      inp=document.createElement("input");inp.type="text";
+      inp.value=goal[key]||"";
+      inp.addEventListener("input",e=>{modal.goal[key]=e.target.value;});
+    }
+    inp.style.cssText="width:100%;padding:10px 12px;background:#1e293b;border:1px solid #334155;border-radius:7px;color:#e2e8f0;font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;";
+    if(type==="select-cat"||type==="select-tf"||type==="select-status")inp.style.paddingRight="28px";
+    wrap.appendChild(inp);
+    return wrap;
+  }
+
+  const overlay=h("div",{className:"fade-in",style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.75)",zIndex:60,display:"flex",alignItems:"flex-end",justifyContent:"center"},
+    onClick:e=>{if(e.target===e.currentTarget){modal=null;render();}}},
+    h("div",{className:"slide-up",style:{background:"#0d1525",borderTop:"1px solid #334155",borderRadius:"18px 18px 0 0",padding:"12px 18px 28px",width:"100%",maxWidth:480,maxHeight:"92vh",overflowY:"auto",paddingBottom:"calc(28px + env(safe-area-inset-bottom,0px))"}},
+      h("div",{style:{width:40,height:4,background:"#334155",borderRadius:2,margin:"0 auto 16px"}}),
+      h("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:18}},
+        h("span",{style:{fontSize:14,fontWeight:700,color:"#e2e8f0",letterSpacing:"0.08em"}},mode==="add"?"NEW GOAL":"EDIT GOAL"),
+        h("button",{style:{background:"none",border:"none",color:"#64748b",fontSize:22,cursor:"pointer"},onClick:()=>{modal=null;render();}},"✕")
+      ),
+      field("Category","category","select-cat"),
+      field("Timeframe","timeframe","select-tf"),
+      field("Goal Description","description","textarea"),
+      field("Target Date / Duration","target"),
+      field("Action Steps","actions","textarea"),
+      field("Success Criteria","criteria"),
+      // progress slider
+      (()=>{
+        const wrap=document.createElement("div");wrap.style.marginBottom="14px";
+        const lbl=document.createElement("div");lbl.style.cssText="font-size:10px;color:#64748b;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:5px";
+        lbl.textContent=`Progress: ${goal.progress}%`;
+        const sl=buildSlider(goal.progress,cat.color,v=>{modal.goal.progress=v;lbl.textContent=`Progress: ${v}%`;});
+        wrap.appendChild(lbl);wrap.appendChild(sl);
+        return wrap;
+      })(),
+      field("Status","status","select-status"),
+      h("button",{style:{width:"100%",padding:"14px",background:cat.color,border:"none",borderRadius:8,color:"#0a0f1e",fontWeight:700,fontSize:14,cursor:"pointer",fontFamily:"inherit",marginTop:8},
+        onClick:()=>{
+          if(!modal.goal.description.trim()){alert("Please enter a goal description.");return;}
+          if(mode==="add")addGoal(modal.goal);
+          else updateGoal(modal.goal.id,modal.goal);
+          modal=null;render();
+        }},mode==="add"?"Add Goal ✓":"Save Changes ✓")
+    )
+  );
+  return overlay;
+}
+
+// ── LOG ───────────────────────────────────────────────────────────────────────
+function buildLog(){
+  const today=todayStr();
+  const todayE=log.filter(l=>l.date===today);
+  const olderE=log.filter(l=>l.date!==today);
+  return h("div",{style:{padding:"16px 14px 20px"}},
+    h("div",{style:{fontSize:10,color:"#475569",letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:10}},`TODAY · ${today}`),
+    todayE.length===0
+      ? h("div",{style:{color:"#334155",fontSize:13,fontStyle:"italic",padding:"20px 0",textAlign:"center"}},"No updates today yet — go move some sliders! 💪")
+      : h("div","",...todayE.map(e=>logRow(e))),
+    olderE.length>0?h("div","",
+      h("div",{style:{fontSize:10,color:"#475569",letterSpacing:"0.12em",textTransform:"uppercase",margin:"20px 0 10px"}},"EARLIER"),
+      ...olderE.map(e=>logRow(e))
+    ):null,
+    log.length===0?h("div",{style:{color:"#334155",fontSize:13,fontStyle:"italic",padding:"20px 0",textAlign:"center"}},"No updates recorded yet."):null
+  );
+}
+function logRow(e){
+  const d=e.to-e.from,c=d>0?"#4ade80":d<0?"#f87171":"#94a3b8";
+  return h("div",{style:{background:"#0f172a",border:"1px solid #1e293b",borderRadius:8,padding:"12px 14px",marginBottom:7}},
+    h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8}},
+      h("div","",
+        h("div",{style:{fontSize:10,color:"#475569",marginBottom:2}},`${e.date} · ${e.goalId}`),
+        h("div",{style:{fontSize:12,color:"#94a3b8"}},e.desc+"…")
+      ),
+      h("div",{style:{textAlign:"right",flexShrink:0}},
+        h("div",{style:{fontSize:13,fontWeight:700,color:c}},(d>0?"+":"")+d+"%"),
+        h("div",{style:{fontSize:10,color:"#475569"}},`${e.from}→${e.to}%`)
+      )
+    )
+  );
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+loadState();
+render();
+</script>
+</body>
+</html>
